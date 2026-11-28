@@ -1,0 +1,75 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output = "./generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum DocumentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum SourceType {
+  PDF
+  WEBSITE
+  YOUTUBE
+  TEXT
+}
+
+model User {
+  id         String     @id @default(uuid())
+  email      String     @unique
+  documents  Document[]
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+}
+
+model Document {
+  id            String           @id @default(uuid())
+
+  sourceType    SourceType        @default(PDF)
+
+  fileName      String
+  originalName  String
+
+  s3Key         String
+  sourceUrl     String?
+
+  status        DocumentStatus   @default(PENDING)
+  failureReason String?
+
+  userId        String
+  user          User             @relation(fields: [userId], references: [id])
+
+  chunks        DocumentChunk[]
+
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@index([userId])
+  @@index([userId, sourceUrl])
+}
+
+model DocumentChunk {
+  id          String    @id @default(uuid())
+
+  documentId  String
+  document    Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  content     String
+  chunkIndex  Int
+  embedding   Unsupported("vector(768)")
+
+  createdAt   DateTime  @default(now())
+  @@unique([documentId, chunkIndex])
+}
